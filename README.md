@@ -1,5 +1,7 @@
 # APIForge
 
+![APIForge — project workflow](assets/overview.svg)
+
 A small REST API demonstrating account authentication and resource-level authorization without external runtime dependencies.
 
 ## Quick start
@@ -35,6 +37,6 @@ curl -X POST http://127.0.0.1:4000/auth/register -H "Content-Type: application/j
 
 Use the same credentials at /auth/login, then include the returned token in the Authorization bearer header.
 
-## Scope
+## Limitations
 
 Local portfolio implementation. Before production use: HTTPS, distributed throttling, email verification, operational monitoring and independent security review. No claim of a comprehensive security audit.
