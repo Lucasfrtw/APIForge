@@ -24,14 +24,18 @@ export function createApp(path=':memory:'){
   function allowed(ip){const now=Date.now();for(const [key,entry] of attempts)if(entry.until<=now)attempts.delete(key);const entry=attempts.get(ip)||{count:0,until:now+60000};if(!attempts.has(ip)&&attempts.size>=10000)return false;entry.count++;attempts.set(ip,entry);return entry.count<=10;}
   const server=createServer(async(req,res)=>{
     const send=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));};
-    const route=new URL(req.url,'http://localhost').pathname;
     try{
+      const route=new URL(req.url,'http://localhost').pathname;
+      if(['POST','DELETE'].includes(req.method)&&req.headers['sec-fetch-site']==='cross-site')return send(403,{error:'Cross-site request rejected'});
+      if(req.method==='POST'&&route!=='/auth/logout'&&!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type']||''))return send(415,{error:'Expected application/json'});
+      if(req.method==='GET'&&route==='/health')return send(200,{status:'ok'});
       if(req.method==='POST'&&['/auth/register','/auth/login'].includes(route)){
         if(!allowed(req.socket.remoteAddress))return send(429,{error:'Too many attempts'});
         const {email,password}=credentials(await body(req));
         if(route.endsWith('register')){
           const salt=randomBytes(16).toString('hex'),hash=(await derive(password,salt,64)).toString('hex');
-          try{db.prepare('INSERT INTO users(email,salt,hash) VALUES(?,?,?)').run(email,salt,hash);}catch(e){if(e.errcode===2067)return send(409,{error:'Account already exists'});throw e;}
+          const result=db.prepare('INSERT INTO users(email,salt,hash) VALUES(?,?,?) ON CONFLICT(email) DO NOTHING').run(email,salt,hash);
+          if(!result.changes)return send(409,{error:'Account already exists'});
           return send(201,{created:true});
         }
         const user=db.prepare('SELECT * FROM users WHERE email=?').get(email);
@@ -44,7 +48,7 @@ export function createApp(path=':memory:'){
       }
       const bearer=req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/), hashed=bearer?digest(bearer[1]):null;
       const session=hashed&&db.prepare('SELECT user_id FROM sessions WHERE token=? AND expires>?').get(hashed,Date.now());
-      if(!session)return send(401,{error:'Authentication required'});
+      if(!session){res.setHeader('WWW-Authenticate','Bearer');return send(401,{error:'Authentication required'});}
       const user=session.user_id;
       if(route==='/auth/logout'&&req.method==='POST'){db.prepare('DELETE FROM sessions WHERE token=?').run(hashed);return send(200,{revoked:true});}
       if(route==='/api/notes'){

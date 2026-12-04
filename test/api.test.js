@@ -8,7 +8,11 @@ test('registration, authentication, ownership and revocation',async t=>{
  const req=(path,method='GET',data,token)=>fetch(base+path,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:data===undefined?undefined:JSON.stringify(data)});
  const a={email:'a@example.com',password:'sample-password-123'},b={email:'b@example.com',password:'sample-password-456'};
  assert.equal((await req('/api/notes')).status,401);
+ assert.equal((await req('/health')).status,200);
+ assert.equal((await fetch(base+'/auth/register',{method:'POST',body:'{}'})).status,415);
+ assert.equal((await fetch(base+'/auth/register',{method:'POST',headers:{'Content-Type':'application/json','Sec-Fetch-Site':'cross-site'},body:'{}'})).status,403);
  assert.equal((await req('/auth/register','POST',a)).status,201);
+ assert.equal((await req('/auth/register','POST',a)).status,409);
  assert.equal((await req('/auth/register','POST',b)).status,201);
  assert.equal((await req('/auth/login','POST',{...a,password:'incorrect-password'})).status,401);
  const ta=(await (await req('/auth/login','POST',a)).json()).token,tb=(await (await req('/auth/login','POST',b)).json()).token;

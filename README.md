@@ -1,27 +1,40 @@
-# APIForge — Secure API starter
+# APIForge
 
-A dependency-free Node.js REST API prototype that demonstrates credential hashing, opaque expiring sessions and per-user resource isolation.
+A small REST API demonstrating account authentication and resource-level authorization without external runtime dependencies.
 
-## Getting started
+## Quick start
+
 Node.js 22.13+.
+
 ```sh
 npm start
 npm test
 ```
 
-The API listens on localhost:4000. Create a user with POST /auth/register (email and password), obtain an opaque bearer token from POST /auth/login, and pass it in Authorization: Bearer TOKEN to access /api/notes. POST /auth/logout revokes the session.
+The local service listens on port 4000.
 
-| Method | Route | Purpose |
+| Method | Path | Purpose |
 | --- | --- | --- |
-| POST | /auth/register | Create account |
-| POST | /auth/login | Create session |
-| POST | /auth/logout | Revoke session |
-| GET | /api/notes | List own notes |
-| POST | /api/notes | Create own note |
-| DELETE | /api/notes/:id | Delete own note |
+| GET | /health | Service status |
+| POST | /auth/register | Register an account |
+| POST | /auth/login | Issue a one-hour bearer session |
+| POST | /auth/logout | Revoke the current session |
+| GET | /api/notes | List the caller's notes |
+| POST | /api/notes | Create a note |
+| DELETE | /api/notes/:id | Delete an owned note |
 
-## Engineering choices
-Asynchronous scrypt with random salts, timing-safe password comparison, SHA-256 token digests, one-hour expiration and parameterized SQLite queries. Resource ownership is enforced in SQL. A bounded in-memory per-IP login throttle illustrates abuse prevention.
+## Security boundaries
+
+Passwords use asynchronous scrypt with unique salts. Session tokens are generated with cryptographic randomness; only their SHA-256 digests are persisted. Ownership checks are enforced in SQL. The API rejects oversized or malformed JSON, cross-site mutations, duplicate accounts and excessive authentication attempts.
+
+## Example
+
+```sh
+curl -X POST http://127.0.0.1:4000/auth/register -H "Content-Type: application/json" -d '{"email":"demo@example.com","password":"demo-password-123"}'
+```
+
+Use the same credentials at /auth/login, then include the returned token in the Authorization bearer header.
 
 ## Scope
-Independent, AI-assisted portfolio prototype. Local only, no production deployment. Production use requires HTTPS, distributed rate limits, email verification, session cleanup, monitoring and additional security review.
+
+Local portfolio implementation. Before production use: HTTPS, distributed throttling, email verification, operational monitoring and independent security review. No claim of a comprehensive security audit.
