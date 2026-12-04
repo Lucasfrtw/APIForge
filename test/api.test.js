@@ -22,3 +22,13 @@ test('registration, authentication, ownership and revocation',async t=>{
  assert.equal((await req('/auth/logout','POST',{},ta)).status,200);
  assert.equal((await req('/api/notes','GET',undefined,ta)).status,401);
 });
+test('local boundary, body limit and authentication throttle',async t=>{
+ const app=createApp();app.listen(0,'127.0.0.1');await once(app,'listening');t.after(()=>new Promise(r=>app.close(r)));
+ const base='http://127.0.0.1:'+app.address().port;
+ assert.equal((await fetch(base+'/health',{headers:{Host:'example.invalid'}})).status,403);
+ const options={method:'POST',headers:{'Content-Type':'application/json'}};
+ assert.equal((await fetch(base+'/auth/register',{...options,body:JSON.stringify({password:'x'.repeat(9000)})})).status,400);
+ for(let i=0;i<9;i++)assert.equal((await fetch(base+'/auth/login',{...options,body:'{}'})).status,400);
+ const blocked=await fetch(base+'/auth/login',{...options,body:'{}'});
+ assert.equal(blocked.status,429);assert.equal(blocked.headers.get('retry-after'),'60');
+});
