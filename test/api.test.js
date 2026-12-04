@@ -1,0 +1,20 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {once} from 'node:events';
+import {createApp} from '../server.js';
+test('registration, authentication, ownership and revocation',async t=>{
+ const app=createApp();app.listen(0,'127.0.0.1');await once(app,'listening');t.after(()=>new Promise(r=>app.close(r)));
+ const base='http://127.0.0.1:'+app.address().port;
+ const req=(path,method='GET',data,token)=>fetch(base+path,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:data===undefined?undefined:JSON.stringify(data)});
+ const a={email:'a@example.com',password:'sample-password-123'},b={email:'b@example.com',password:'sample-password-456'};
+ assert.equal((await req('/api/notes')).status,401);
+ assert.equal((await req('/auth/register','POST',a)).status,201);
+ assert.equal((await req('/auth/register','POST',b)).status,201);
+ assert.equal((await req('/auth/login','POST',{...a,password:'incorrect-password'})).status,401);
+ const ta=(await (await req('/auth/login','POST',a)).json()).token,tb=(await (await req('/auth/login','POST',b)).json()).token;
+ const note=await (await req('/api/notes','POST',{text:'Private note'},ta)).json();
+ assert.deepEqual(await (await req('/api/notes','GET',undefined,tb)).json(),[]);
+ assert.equal((await req('/api/notes/'+note.id,'DELETE',undefined,tb)).status,404);
+ assert.equal((await req('/auth/logout','POST',{},ta)).status,200);
+ assert.equal((await req('/api/notes','GET',undefined,ta)).status,401);
+});
